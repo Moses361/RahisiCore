@@ -1,0 +1,15 @@
+# Use this workspace to collaborate
+workspace:
+  id: f2eb7a63-7ef2-4790-882b-f2a03da4a94f
+
+# Each entry here maps a local resource to one or more corresponding objects in Postman Cloud
+
+cloudResources:
+  collections:
+    ../postman/collections/RahisiCore API: b4717fad-3d62-4757-b029-91c061e7018b
+
+# All resources in the `postman/` folder are automatically registered in Local View.
+# Point to additional files outside the `postman/` folder to register them individually. Example:
+#localResources:
+#  collections:
+#    - ../tests/E2E Test Collection/

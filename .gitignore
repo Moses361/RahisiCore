@@ -54,3 +54,12 @@ app.*.map.json
 secrets/
 build/
 .flutter-plugins
+
+# Node.js dependencies
+backend/node_modules/
+backend/dist/
+backend/coverage/
+backend/*.tsbuildinfo
+
+# Local Postman workspace metadata
+.postman/

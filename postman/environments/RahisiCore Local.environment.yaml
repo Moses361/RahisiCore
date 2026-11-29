@@ -1,0 +1,14 @@
+name: RahisiCore Local
+values:
+  - key: base_url
+    value: 'http://localhost:3000'
+  - key: test_email
+    value: ''
+  - key: test_password
+    value: ''
+  - key: access_token
+    value: ''
+  - key: refresh_token
+    value: ''
+  - key: user_id
+    value: ''

@@ -1,0 +1,80 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum BusinessRole {
+  OWNER
+  ADMIN
+  MANAGER
+  STAFF
+}
+
+enum BusinessStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+model User {
+  id           String               @id @default(uuid()) @db.Uuid
+  fullName     String
+  email        String               @unique
+  passwordHash String
+  refreshTokenHash String?
+  refreshTokenExpiresAt DateTime?
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  memberships  BusinessMembership[]
+  businesses   Business[]           @relation("BusinessCreator")
+}
+
+model Business {
+  id          String         @id @default(uuid()) @db.Uuid
+  name        String
+  slug        String         @unique
+  industry    String         @default("GENERAL")
+  status      BusinessStatus @default(ACTIVE)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  createdById String         @db.Uuid
+  createdBy   User           @relation("BusinessCreator", fields: [createdById], references: [id])
+
+  memberships BusinessMembership[]
+  branches    Branch[]
+}
+
+model BusinessMembership {
+  id         String       @id @default(uuid()) @db.Uuid
+  userId     String       @db.Uuid
+  businessId String       @db.Uuid
+  role       BusinessRole @default(STAFF)
+  isActive   Boolean      @default(true)
+  createdAt  DateTime     @default(now())
+
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  business   Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, businessId])
+  @@index([businessId])
+}
+
+model Branch {
+  id         String   @id @default(uuid()) @db.Uuid
+  businessId String   @db.Uuid
+  name       String
+  code       String
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, code])
+  @@index([businessId])
+}

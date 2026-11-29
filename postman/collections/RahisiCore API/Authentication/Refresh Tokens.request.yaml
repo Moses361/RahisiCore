@@ -1,0 +1,21 @@
+$kind: http-request
+url: ""
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "refreshToken": "{{refresh_token}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Token refresh successful', () => pm.response.to.have.status(201));
+      const d = pm.response.json();
+      if (d.accessToken) pm.environment.set('access_token', d.accessToken);
+      if (d.refreshToken) pm.environment.set('refresh_token', d.refreshToken);
+      if (d.user) pm.environment.set('user_id', d.user.id);
+    language: text/javascript
+order: 4000

@@ -161,3 +161,7 @@ development and other technology services.
 **RAHISICORE — One platform. Every business.**
 
 Repository: https://github.com/Moses361/RahisiCore
+
+## Development management
+
+See [MASTER_PLAN.md](docs/MASTER_PLAN.md) for the authoritative development checklist and [WORK_LOG.md](docs/WORK_LOG.md) for verified progress. Run `./scripts/rahisicore.sh help` for project commands.
