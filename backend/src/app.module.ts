@@ -1,3 +1,7 @@
+import { InventoryModule } from './inventory/inventory.module.js';
+import { ProductsModule } from './products/products.module.js';
+import { BranchesModule } from './branches/branches.module.js';
+import { BusinessesModule } from './businesses/businesses.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { Module } from '@nestjs/common';
@@ -8,7 +12,7 @@ import { AppService } from './app.service.js';
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
 @Module({
-  imports: [AuthModule, PrismaModule, // Distributed tracing, auto-correlated logs, request/job metrics, error
+  imports: [InventoryModule, AuthModule, PrismaModule, BusinessesModule, BranchesModule, ProductsModule, // Distributed tracing, auto-correlated logs, request/job metrics, error
     // telemetry, alarms, and more — out of the box. Sign up at https://observe.nestjs.com,
     // then run `npx @nestjs/observe link` to write your key pair into .env.
     ObserveModule.forRoot({

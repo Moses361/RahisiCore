@@ -18,9 +18,9 @@ export declare class AuthController {
         expiresIn: number;
         user: {
             id: string;
+            createdAt: Date;
             email: string;
             fullName: string;
-            createdAt: Date;
         };
     }>;
     login(dto: LoginDto): Promise<{
@@ -51,9 +51,9 @@ export declare class AuthController {
     }>;
     profile(req: AuthenticatedRequest): Promise<{
         id: string;
+        createdAt: Date;
         email: string;
         fullName: string;
-        createdAt: Date;
     }>;
 }
 export {};

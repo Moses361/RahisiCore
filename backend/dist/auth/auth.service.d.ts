@@ -15,9 +15,9 @@ export declare class AuthService {
         expiresIn: number;
         user: {
             id: string;
+            createdAt: Date;
             email: string;
             fullName: string;
-            createdAt: Date;
         };
     }>;
     login(input: {
@@ -51,9 +51,9 @@ export declare class AuthService {
     }>;
     profile(userId: string): Promise<{
         id: string;
+        createdAt: Date;
         email: string;
         fullName: string;
-        createdAt: Date;
     }>;
     private issueTokens;
 }
