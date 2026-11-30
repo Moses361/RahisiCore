@@ -1,7 +1,23 @@
 import 'package:flutter/material.dart';
 
+import '../../products/data/products_service.dart';
+import '../../products/presentation/products_screen.dart';
+import '../../inventory/data/inventory_service.dart';
+import '../../inventory/presentation/inventory_screen.dart';
+
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key});
+  final Map<String, dynamic> business;
+  final Map<String, dynamic> branch;
+  final ProductsService productsService;
+  final InventoryService inventoryService;
+
+  const DashboardScreen({
+    super.key,
+    required this.business,
+    required this.branch,
+    required this.productsService,
+    required this.inventoryService,
+  });
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -19,6 +35,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     NavigationDestination(
       icon: Icon(Icons.inventory_2_outlined),
       selectedIcon: Icon(Icons.inventory_2),
+      label: 'Products',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.warehouse_outlined),
+      selectedIcon: Icon(Icons.warehouse),
       label: 'Inventory',
     ),
     NavigationDestination(
@@ -33,17 +54,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ),
   ];
 
-  static const pageTitles = ['RahisiCore', 'Inventory', 'Sales', 'Reports'];
+  static const pageTitles = ['RahisiCore', 'Products', 'Inventory', 'Sales', 'Reports'];
 
   @override
   Widget build(BuildContext context) {
     final pages = [
-      const DashboardHome(),
-      const ModulePlaceholder(
-        title: 'Inventory',
-        description:
-            'Manage products, categories, stock levels and stock movements.',
-        icon: Icons.inventory_2_outlined,
+      DashboardHome(business: widget.business, branch: widget.branch),
+      ProductsScreen(
+        productsService: widget.productsService,
+        businessId: widget.business['id'].toString(),
+      ),
+      InventoryScreen(
+        inventoryService: widget.inventoryService,
+        productsService: widget.productsService,
+        businessId: widget.business['id'].toString(),
+        branchId: widget.branch['id'].toString(),
       ),
       const ModulePlaceholder(
         title: 'Sales and POS',
@@ -109,10 +134,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
 }
 
 class DashboardHome extends StatelessWidget {
-  const DashboardHome({super.key});
+  final Map<String, dynamic> business;
+  final Map<String, dynamic> branch;
+
+  const DashboardHome({
+    super.key,
+    required this.business,
+    required this.branch,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final businessName = business['name']?.toString() ?? 'My Business';
+
+    final branchName = branch['name']?.toString() ?? 'Main Branch';
+
+    final industry = business['industry']?.toString() ?? 'General Business';
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= 700;
@@ -137,7 +175,7 @@ class DashboardHome extends StatelessWidget {
               ),
               const SizedBox(height: 20),
 
-              // Business selector placeholder
+              // Selected business and branch
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(16),
@@ -149,30 +187,38 @@ class DashboardHome extends StatelessWidget {
                   children: [
                     const Icon(Icons.store, color: Colors.white, size: 30),
                     const SizedBox(width: 12),
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          const Text(
                             'My Business',
                             style: TextStyle(
                               color: Colors.white70,
                               fontSize: 12,
                             ),
                           ),
-                          SizedBox(height: 3),
+                          const SizedBox(height: 3),
                           Text(
-                            'General Business',
-                            style: TextStyle(
+                            businessName,
+                            style: const TextStyle(
                               color: Colors.white,
                               fontSize: 17,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
+                          const SizedBox(height: 5),
+                          Text(
+                            '$branchName • $industry',
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                            ),
+                          ),
                         ],
                       ),
                     ),
-                    const Icon(Icons.keyboard_arrow_down, color: Colors.white),
+                    const Icon(Icons.check_circle_outline, color: Colors.white),
                   ],
                 ),
               ),
@@ -295,6 +341,7 @@ class DashboardHome extends StatelessWidget {
                   ],
                 ),
               ),
+
               const SizedBox(height: 25),
               const Center(
                 child: Text(
