@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { Request } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { SubscriptionGuard } from '../subscriptions/guards/subscription.guard.js';
 import { BusinessesService } from './businesses.service.js';
 import { CreateBusinessDto } from './dto/create-business.dto.js';
 import { UpdateBusinessDto } from './dto/update-business.dto.js';
@@ -19,7 +20,7 @@ type AuthenticatedRequest = Request & {
 };
 
 @Controller('businesses')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, SubscriptionGuard)
 export class BusinessesController {
   constructor(private readonly businesses: BusinessesService) {}
 

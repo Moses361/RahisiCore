@@ -14,9 +14,10 @@ import { ReceiveStockDto } from './dto/receive-stock.dto.js';
 import { AdjustStockDto } from './dto/adjust-stock.dto.js';
 import { InventoryQueryDto } from './dto/inventory-query.dto.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { SubscriptionGuard } from '../subscriptions/guards/subscription.guard.js';
 
 @Controller('businesses/:businessId/branches/:branchId/inventory')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, SubscriptionGuard)
 export class InventoryController {
   constructor(private readonly inventoryService: InventoryService) {}
 

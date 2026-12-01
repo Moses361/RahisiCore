@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { Request } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { SubscriptionGuard } from '../subscriptions/guards/subscription.guard.js';
 import { BranchesService } from './branches.service.js';
 import { CreateBranchDto } from './dto/create-branch.dto.js';
 import { UpdateBranchDto } from './dto/update-branch.dto.js';
@@ -21,7 +22,7 @@ type AuthenticatedRequest = Request & {
 };
 
 @Controller('businesses/:businessId/branches')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, SubscriptionGuard)
 export class BranchesController {
   constructor(private readonly branches: BranchesService) {}
 

@@ -7,6 +7,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateBusinessDto } from './dto/create-business.dto.js';
 import { UpdateBusinessDto } from './dto/update-business.dto.js';
+import { TRIAL_LENGTH_DAYS } from '../subscriptions/subscription-status.js';
 
 @Injectable()
 export class BusinessesService {
@@ -16,6 +17,10 @@ export class BusinessesService {
     const name = dto.name.trim();
     const slug = (dto.slug ?? this.generateSlug(name)).toLowerCase();
 
+    const trialEndsAt = new Date(
+      Date.now() + TRIAL_LENGTH_DAYS * 24 * 60 * 60 * 1000,
+    );
+
     try {
       return await this.prisma.$transaction(async (tx) => {
         const business = await tx.business.create({
@@ -23,6 +28,8 @@ export class BusinessesService {
             name,
             slug,
             industry: dto.industry ?? 'GENERAL',
+            subscriptionStatus: 'TRIAL',
+            trialEndsAt,
             createdById: userId,
           },
         });

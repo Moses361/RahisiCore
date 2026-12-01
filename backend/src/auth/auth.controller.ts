@@ -13,7 +13,7 @@ import { LoginDto } from './dto/login.dto.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 
 type AuthenticatedRequest = Request & {
-  user: { userId: string; email: string };
+  user: { userId: string; email: string; sessionId?: string };
 };
 
 @Controller('auth')
@@ -38,7 +38,7 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @Post('logout')
   logout(@Req() req: AuthenticatedRequest) {
-    return this.auth.logout(req.user.userId);
+    return this.auth.logout(req.user.userId, req.user.sessionId);
   }
 
   @UseGuards(JwtAuthGuard)

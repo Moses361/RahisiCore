@@ -10,6 +10,8 @@ import 'features/businesses/presentation/business_selection_screen.dart';
 import 'features/dashboard/presentation/dashboard_screen.dart';
 import 'features/products/data/products_service.dart';
 import 'features/inventory/data/inventory_service.dart';
+import 'features/admin/data/admin_service.dart';
+import 'features/admin/presentation/admin_console_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,6 +29,7 @@ class RahisiCoreApp extends StatelessWidget {
     final businessesService = BusinessesService(apiClient);
     final productsService = ProductsService(apiClient);
     final inventoryService = InventoryService(apiClient);
+    final adminService = AdminService(apiClient);
 
     return MaterialApp(
       title: 'RahisiCore',
@@ -37,6 +40,7 @@ class RahisiCoreApp extends StatelessWidget {
         businessesService: businessesService,
         productsService: productsService,
         inventoryService: inventoryService,
+        adminService: adminService,
       ),
     );
   }
@@ -47,6 +51,7 @@ class AppStartup extends StatefulWidget {
   final BusinessesService businessesService;
   final ProductsService productsService;
   final InventoryService inventoryService;
+  final AdminService adminService;
 
   const AppStartup({
     super.key,
@@ -54,6 +59,7 @@ class AppStartup extends StatefulWidget {
     required this.businessesService,
     required this.productsService,
     required this.inventoryService,
+    required this.adminService,
   });
 
   @override
@@ -92,6 +98,16 @@ class _AppStartupState extends State<AppStartup> {
     }
   }
 
+  Future<void> _logout() async {
+    await widget.authService.logout();
+    if (!mounted) return;
+    setState(() {
+      _user = null;
+      _business = null;
+      _branch = null;
+    });
+  }
+
   void _onLoginSuccess(Map<String, dynamic> user) {
     setState(() => _user = user);
   }
@@ -109,15 +125,20 @@ class _AppStartupState extends State<AppStartup> {
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     if (_user == null) {
       return LoginScreen(
         authService: widget.authService,
         onLoginSuccess: _onLoginSuccess,
+      );
+    }
+
+    if (_user?['platformRole'] == 'SUPER_ADMIN') {
+      return AdminConsoleScreen(
+        service: widget.adminService,
+        onLogout: _logout,
       );
     }
 

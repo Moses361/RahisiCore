@@ -19,6 +19,23 @@ enum BusinessStatus {
   SUSPENDED
 }
 
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  GRACE
+  EXPIRED
+  SUSPENDED
+}
+
+enum PlatformRole {
+  USER
+  SUPER_ADMIN
+}
+
+enum NotificationType {
+  TRIAL_EXPIRY_REMINDER
+}
+
 model User {
   id                    String    @id @default(uuid()) @db.Uuid
   fullName              String
@@ -29,8 +46,12 @@ model User {
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
-  memberships BusinessMembership[]
-  businesses  Business[]           @relation("BusinessCreator")
+  memberships    BusinessMembership[]
+  businesses     Business[]           @relation("BusinessCreator")
+  platformRole   PlatformRole         @default(USER)
+  sessions       UserSession[]
+  adminAuditLogs AdminAuditLog[]      @relation("AdminAuditActor")
+  notifications  Notification[]
 }
 
 model Business {
@@ -45,11 +66,17 @@ model Business {
   createdById String @db.Uuid
   createdBy   User   @relation("BusinessCreator", fields: [createdById], references: [id])
 
-  memberships       BusinessMembership[]
-  branches          Branch[]
-  productCategories ProductCategory[]
-  products          Product[]
-  stockMovements    StockMovement[]
+  memberships        BusinessMembership[]
+  branches           Branch[]
+  productCategories  ProductCategory[]
+  products           Product[]
+  stockMovements     StockMovement[]
+  subscriptionStatus SubscriptionStatus   @default(TRIAL)
+  trialEndsAt        DateTime?
+  subscriptionEndsAt DateTime?
+  planCode           String?
+  suspendedAt        DateTime?
+  notifications      Notification[]
 }
 
 model BusinessMembership {
@@ -174,4 +201,62 @@ model StockMovement {
 
   @@index([businessId, branchId, createdAt])
   @@index([productId, createdAt])
+}
+
+model UserSession {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @db.Uuid
+  refreshTokenHash String    @unique
+  expiresAt        DateTime
+  lastSeenAt       DateTime?
+  revokedAt        DateTime?
+  ipAddress        String?
+  userAgent        String?
+  deviceInfo       String?
+  createdAt        DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@index([lastSeenAt])
+}
+
+model AdminAuditLog {
+  id               String   @id @default(uuid()) @db.Uuid
+  actorUserId      String   @db.Uuid
+  action           String
+  targetUserId     String?  @db.Uuid
+  targetBusinessId String?  @db.Uuid
+  details          Json?
+  ipAddress        String?
+  createdAt        DateTime @default(now())
+
+  actor User @relation("AdminAuditActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([actorUserId, createdAt])
+  @@index([targetUserId])
+  @@index([targetBusinessId])
+}
+
+
+model Notification {
+  id                String           @id @default(uuid()) @db.Uuid
+  userId            String           @db.Uuid
+  businessId        String           @db.Uuid
+  type              NotificationType
+  title             String
+  message           String
+  readAt            DateTime?
+  emailSentAt       DateTime?
+  emailAttemptCount Int              @default(0)
+  emailLastAttemptAt DateTime?
+  createdAt         DateTime         @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, type])
+  @@index([userId, readAt, createdAt])
+  @@index([emailSentAt, emailAttemptCount])
 }

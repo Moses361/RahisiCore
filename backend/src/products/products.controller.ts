@@ -11,6 +11,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { SubscriptionGuard } from '../subscriptions/guards/subscription.guard.js';
 import { ProductsService } from './products.service.js';
 import { CreateCategoryDto } from './dto/create-category.dto.js';
 import { UpdateCategoryDto } from './dto/update-category.dto.js';
@@ -22,7 +23,7 @@ interface AuthenticatedRequest {
 }
 
 @Controller('businesses/:businessId/products')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, SubscriptionGuard)
 export class ProductsController {
   constructor(private readonly products: ProductsService) {}
 
