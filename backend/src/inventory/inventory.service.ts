@@ -158,6 +158,73 @@ export class InventoryService {
     if (!product) throw new NotFoundException('Active product not found');
   }
 
+  async applyStockChange(
+    tx: Prisma.TransactionClient,
+    businessId: string,
+    branchId: string,
+    productId: string,
+    userId: string,
+    quantity: number | Prisma.Decimal,
+    type: StockMovementType,
+    reference?: string,
+    reason?: string,
+    reorderLevel?: number,
+  ) {
+    const amount = new Prisma.Decimal(quantity);
+
+    const current = await tx.branchInventory.upsert({
+      where: { branchId_productId: { branchId, productId } },
+      create: {
+        branchId,
+        productId,
+        quantity: 0,
+        reorderLevel: reorderLevel ?? 0,
+      },
+      update: {},
+    });
+
+    const incoming =
+      type === StockMovementType.RECEIPT ||
+      type === StockMovementType.ADJUSTMENT_IN ||
+      type === StockMovementType.RETURN_IN ||
+      type === StockMovementType.TRANSFER_IN ||
+      type === StockMovementType.OPENING;
+
+    if (!incoming && current.quantity.lessThan(amount)) {
+      throw new BadRequestException('Insufficient stock');
+    }
+
+    const previousQuantity = current.quantity;
+    const newQuantity = incoming
+      ? previousQuantity.add(amount)
+      : previousQuantity.sub(amount);
+
+    const updated = await tx.branchInventory.update({
+      where: { id: current.id },
+      data: {
+        quantity: newQuantity,
+        ...(reorderLevel !== undefined ? { reorderLevel } : {}),
+      },
+    });
+
+    const movement = await tx.stockMovement.create({
+      data: {
+        businessId,
+        branchId,
+        productId,
+        type,
+        quantity: amount,
+        previousQuantity,
+        newQuantity,
+        reference,
+        reason,
+        createdById: userId,
+      },
+    });
+
+    return { inventory: updated, movement };
+  }
+
   private async changeStock(
     businessId: string,
     branchId: string,
@@ -169,64 +236,22 @@ export class InventoryService {
     reason?: string,
     reorderLevel?: number,
   ) {
-    const amount = new Prisma.Decimal(quantity);
-
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         return await this.prisma.$transaction(
-          async (tx: Prisma.TransactionClient) => {
-            const current = await tx.branchInventory.upsert({
-              where: { branchId_productId: { branchId, productId } },
-              create: {
-                branchId,
-                productId,
-                quantity: 0,
-                reorderLevel: reorderLevel ?? 0,
-              },
-              update: {},
-            });
-
-            const incoming =
-              type === StockMovementType.RECEIPT ||
-              type === StockMovementType.ADJUSTMENT_IN ||
-              type === StockMovementType.RETURN_IN ||
-              type === StockMovementType.TRANSFER_IN ||
-              type === StockMovementType.OPENING;
-
-            if (!incoming && current.quantity.lessThan(amount)) {
-              throw new BadRequestException('Insufficient stock');
-            }
-
-            const previousQuantity = current.quantity;
-            const newQuantity = incoming
-              ? previousQuantity.add(amount)
-              : previousQuantity.sub(amount);
-
-            const updated = await tx.branchInventory.update({
-              where: { id: current.id },
-              data: {
-                quantity: newQuantity,
-                ...(reorderLevel !== undefined ? { reorderLevel } : {}),
-              },
-            });
-
-            const movement = await tx.stockMovement.create({
-              data: {
-                businessId,
-                branchId,
-                productId,
-                type,
-                quantity: amount,
-                previousQuantity,
-                newQuantity,
-                reference,
-                reason,
-                createdById: userId,
-              },
-            });
-
-            return { inventory: updated, movement };
-          },
+          async (tx: Prisma.TransactionClient) =>
+            this.applyStockChange(
+              tx,
+              businessId,
+              branchId,
+              productId,
+              userId,
+              quantity,
+              type,
+              reference,
+              reason,
+              reorderLevel,
+            ),
           { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
         );
       } catch (error) {

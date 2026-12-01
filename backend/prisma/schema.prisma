@@ -36,6 +36,14 @@ enum NotificationType {
   TRIAL_EXPIRY_REMINDER
 }
 
+enum PurchaseOrderStatus {
+  DRAFT
+  ORDERED
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
 model User {
   id                    String    @id @default(uuid()) @db.Uuid
   fullName              String
@@ -46,12 +54,14 @@ model User {
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
-  memberships    BusinessMembership[]
-  businesses     Business[]           @relation("BusinessCreator")
-  platformRole   PlatformRole         @default(USER)
-  sessions       UserSession[]
-  adminAuditLogs AdminAuditLog[]      @relation("AdminAuditActor")
-  notifications  Notification[]
+  memberships      BusinessMembership[]
+  businesses       Business[]           @relation("BusinessCreator")
+  platformRole     PlatformRole         @default(USER)
+  sessions         UserSession[]
+  adminAuditLogs   AdminAuditLog[]      @relation("AdminAuditActor")
+  notifications    Notification[]
+  purchaseOrders   PurchaseOrder[]      @relation("PurchaseOrderCreator")
+  purchaseReceipts PurchaseReceipt[]    @relation("PurchaseReceiptCreator")
 }
 
 model Business {
@@ -70,6 +80,7 @@ model Business {
   branches           Branch[]
   productCategories  ProductCategory[]
   products           Product[]
+  suppliers          Supplier[]
   stockMovements     StockMovement[]
   subscriptionStatus SubscriptionStatus   @default(TRIAL)
   trialEndsAt        DateTime?
@@ -77,6 +88,8 @@ model Business {
   planCode           String?
   suspendedAt        DateTime?
   notifications      Notification[]
+  purchaseOrders     PurchaseOrder[]
+  purchaseReceipts   PurchaseReceipt[]
 }
 
 model BusinessMembership {
@@ -106,6 +119,7 @@ model Branch {
   business       Business          @relation(fields: [businessId], references: [id], onDelete: Cascade)
   inventory      BranchInventory[]
   stockMovements StockMovement[]
+  purchaseOrders PurchaseOrder[]
 
   @@unique([businessId, code])
   @@index([businessId])
@@ -142,10 +156,11 @@ model Product {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  business       Business          @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  category       ProductCategory?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  inventory      BranchInventory[]
-  stockMovements StockMovement[]
+  business           Business            @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  category           ProductCategory?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  inventory          BranchInventory[]
+  stockMovements     StockMovement[]
+  purchaseOrderItems PurchaseOrderItem[]
 
   @@unique([businessId, sku])
   @@unique([businessId, barcode])
@@ -239,19 +254,18 @@ model AdminAuditLog {
   @@index([targetBusinessId])
 }
 
-
 model Notification {
-  id                String           @id @default(uuid()) @db.Uuid
-  userId            String           @db.Uuid
-  businessId        String           @db.Uuid
-  type              NotificationType
-  title             String
-  message           String
-  readAt            DateTime?
-  emailSentAt       DateTime?
-  emailAttemptCount Int              @default(0)
+  id                 String           @id @default(uuid()) @db.Uuid
+  userId             String           @db.Uuid
+  businessId         String           @db.Uuid
+  type               NotificationType
+  title              String
+  message            String
+  readAt             DateTime?
+  emailSentAt        DateTime?
+  emailAttemptCount  Int              @default(0)
   emailLastAttemptAt DateTime?
-  createdAt         DateTime         @default(now())
+  createdAt          DateTime         @default(now())
 
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
@@ -259,4 +273,101 @@ model Notification {
   @@unique([businessId, type])
   @@index([userId, readAt, createdAt])
   @@index([emailSentAt, emailAttemptCount])
+}
+
+model Supplier {
+  id            String   @id @default(uuid()) @db.Uuid
+  businessId    String   @db.Uuid
+  name          String
+  contactPerson String?
+  phone         String?
+  email         String?
+  address       String?
+  notes         String?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  business       Business        @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  purchaseOrders PurchaseOrder[]
+
+  @@index([businessId])
+  @@index([businessId, name])
+}
+
+model PurchaseOrder {
+  id          String              @id @default(uuid()) @db.Uuid
+  businessId  String              @db.Uuid
+  branchId    String              @db.Uuid
+  supplierId  String              @db.Uuid
+  createdById String              @db.Uuid
+  orderNumber String
+  status      PurchaseOrderStatus @default(DRAFT)
+  notes       String?
+  orderedAt   DateTime?
+  receivedAt  DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  business  Business            @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branch    Branch              @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  supplier  Supplier            @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  createdBy User                @relation("PurchaseOrderCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  items     PurchaseOrderItem[]
+  receipts  PurchaseReceipt[]
+
+  @@unique([businessId, orderNumber])
+  @@index([businessId, status, createdAt])
+  @@index([supplierId, createdAt])
+  @@index([branchId, createdAt])
+}
+
+model PurchaseOrderItem {
+  id               String   @id @default(uuid()) @db.Uuid
+  purchaseOrderId  String   @db.Uuid
+  productId        String   @db.Uuid
+  quantity         Decimal  @db.Decimal(12, 3)
+  receivedQuantity Decimal  @default(0) @db.Decimal(12, 3)
+  unitCost         Decimal  @db.Decimal(12, 2)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  purchaseOrder PurchaseOrder         @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  product       Product               @relation(fields: [productId], references: [id], onDelete: Restrict)
+  receiptItems  PurchaseReceiptItem[]
+
+  @@unique([purchaseOrderId, productId])
+  @@index([productId])
+}
+
+model PurchaseReceipt {
+  id              String   @id @default(uuid()) @db.Uuid
+  businessId      String   @db.Uuid
+  purchaseOrderId String   @db.Uuid
+  createdById     String   @db.Uuid
+  receiptNumber   String
+  notes           String?
+  receivedAt      DateTime @default(now())
+  createdAt       DateTime @default(now())
+
+  business      Business              @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  purchaseOrder PurchaseOrder         @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  createdBy     User                  @relation("PurchaseReceiptCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  items         PurchaseReceiptItem[]
+
+  @@unique([businessId, receiptNumber])
+  @@index([purchaseOrderId, receivedAt])
+}
+
+model PurchaseReceiptItem {
+  id                  String  @id @default(uuid()) @db.Uuid
+  receiptId           String  @db.Uuid
+  purchaseOrderItemId String  @db.Uuid
+  quantity            Decimal @db.Decimal(12, 3)
+
+  receipt           PurchaseReceipt   @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  purchaseOrderItem PurchaseOrderItem @relation(fields: [purchaseOrderItemId], references: [id], onDelete: Restrict)
+
+  @@unique([receiptId, purchaseOrderItemId])
+  @@index([purchaseOrderItemId])
 }
