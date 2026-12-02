@@ -44,6 +44,42 @@ enum PurchaseOrderStatus {
   CANCELLED
 }
 
+enum StockMovementType {
+  OPENING
+  RECEIPT
+  SALE
+  ADJUSTMENT_IN
+  ADJUSTMENT_OUT
+  RETURN_IN
+  RETURN_OUT
+  TRANSFER_IN
+  TRANSFER_OUT
+}
+
+enum SaleStatus {
+  COMPLETED
+  VOIDED
+}
+
+enum PaymentMethod {
+  CASH
+  MOBILE_MONEY
+  CARD
+  BANK_TRANSFER
+}
+
+enum ExpenseCategory {
+  RENT
+  UTILITIES
+  SALARIES
+  TRANSPORT
+  SUPPLIES
+  MARKETING
+  MAINTENANCE
+  TAXES
+  OTHER
+}
+
 model User {
   id                    String    @id @default(uuid()) @db.Uuid
   fullName              String
@@ -62,6 +98,9 @@ model User {
   notifications    Notification[]
   purchaseOrders   PurchaseOrder[]      @relation("PurchaseOrderCreator")
   purchaseReceipts PurchaseReceipt[]    @relation("PurchaseReceiptCreator")
+  sales            Sale[]               @relation("SaleCashier")
+  salePayments     Payment[]            @relation("SalePaymentReceiver")
+  createdExpenses  Expense[]            @relation("ExpenseCreator")
 }
 
 model Business {
@@ -81,6 +120,7 @@ model Business {
   productCategories  ProductCategory[]
   products           Product[]
   suppliers          Supplier[]
+  customers          Customer[]
   stockMovements     StockMovement[]
   subscriptionStatus SubscriptionStatus   @default(TRIAL)
   trialEndsAt        DateTime?
@@ -90,6 +130,8 @@ model Business {
   notifications      Notification[]
   purchaseOrders     PurchaseOrder[]
   purchaseReceipts   PurchaseReceipt[]
+  sales              Sale[]
+  expenses           Expense[]
 }
 
 model BusinessMembership {
@@ -120,6 +162,8 @@ model Branch {
   inventory      BranchInventory[]
   stockMovements StockMovement[]
   purchaseOrders PurchaseOrder[]
+  sales          Sale[]
+  expenses       Expense[]
 
   @@unique([businessId, code])
   @@index([businessId])
@@ -161,6 +205,7 @@ model Product {
   inventory          BranchInventory[]
   stockMovements     StockMovement[]
   purchaseOrderItems PurchaseOrderItem[]
+  saleItems          SaleItem[]
 
   @@unique([businessId, sku])
   @@unique([businessId, barcode])
@@ -182,18 +227,6 @@ model BranchInventory {
 
   @@unique([branchId, productId])
   @@index([productId])
-}
-
-enum StockMovementType {
-  OPENING
-  RECEIPT
-  SALE
-  ADJUSTMENT_IN
-  ADJUSTMENT_OUT
-  RETURN_IN
-  RETURN_OUT
-  TRANSFER_IN
-  TRANSFER_OUT
 }
 
 model StockMovement {
@@ -370,4 +403,116 @@ model PurchaseReceiptItem {
 
   @@unique([receiptId, purchaseOrderItemId])
   @@index([purchaseOrderItemId])
+}
+
+model Sale {
+  id             String     @id @default(uuid()) @db.Uuid
+  businessId     String     @db.Uuid
+  branchId       String     @db.Uuid
+  cashierId      String     @db.Uuid
+  customerId     String?    @db.Uuid
+  saleNumber     String
+  status         SaleStatus @default(COMPLETED)
+  subtotal       Decimal    @db.Decimal(12, 2)
+  discountAmount Decimal    @default(0) @db.Decimal(12, 2)
+  taxAmount      Decimal    @default(0) @db.Decimal(12, 2)
+  totalAmount    Decimal    @db.Decimal(12, 2)
+  notes          String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  business Business   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branch   Branch     @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  cashier  User       @relation("SaleCashier", fields: [cashierId], references: [id], onDelete: Restrict)
+  customer Customer?  @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  items    SaleItem[]
+  payments Payment[]
+
+  @@unique([businessId, saleNumber])
+  @@index([businessId, createdAt])
+  @@index([branchId, createdAt])
+  @@index([cashierId, createdAt])
+  @@index([customerId, createdAt])
+  @@index([businessId, status, createdAt])
+}
+
+model SaleItem {
+  id          String   @id @default(uuid()) @db.Uuid
+  saleId      String   @db.Uuid
+  productId   String   @db.Uuid
+  productName String
+  productSku  String
+  unit        String
+  quantity    Decimal  @db.Decimal(12, 3)
+  unitPrice   Decimal  @db.Decimal(12, 2)
+  lineTotal   Decimal  @db.Decimal(12, 2)
+  createdAt   DateTime @default(now())
+
+  sale    Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([saleId])
+  @@index([productId])
+}
+
+model Payment {
+  id           String        @id @default(uuid()) @db.Uuid
+  saleId       String        @db.Uuid
+  method       PaymentMethod
+  amount       Decimal       @db.Decimal(12, 2)
+  reference    String?
+  receivedById String        @db.Uuid
+  createdAt    DateTime      @default(now())
+
+  sale       Sale @relation(fields: [saleId], references: [id], onDelete: Restrict)
+  receivedBy User @relation("SalePaymentReceiver", fields: [receivedById], references: [id], onDelete: Restrict)
+
+  @@index([saleId, createdAt])
+  @@index([receivedById, createdAt])
+}
+
+model Customer {
+  id         String   @id @default(uuid()) @db.Uuid
+  businessId String   @db.Uuid
+  name       String
+  phone      String?
+  email      String?
+  address    String?
+  notes      String?
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  sales    Sale[]
+
+  @@index([businessId])
+  @@index([businessId, name])
+  @@index([businessId, phone])
+  @@index([businessId, email])
+}
+
+model Expense {
+  id            String          @id @default(uuid()) @db.Uuid
+  businessId    String          @db.Uuid
+  branchId      String?         @db.Uuid
+  createdById   String          @db.Uuid
+  description   String
+  category      ExpenseCategory
+  amount        Decimal         @db.Decimal(12, 2)
+  paymentMethod PaymentMethod
+  expenseDate   DateTime        @default(now())
+  reference     String?
+  notes         String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  business  Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branch    Branch?  @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  createdBy User     @relation("ExpenseCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([businessId, expenseDate])
+  @@index([businessId, category, expenseDate])
+  @@index([branchId, expenseDate])
+  @@index([createdById, createdAt])
 }
