@@ -12,6 +12,14 @@ import 'features/products/data/products_service.dart';
 import 'features/inventory/data/inventory_service.dart';
 import 'features/admin/data/admin_service.dart';
 import 'features/admin/presentation/admin_console_screen.dart';
+import 'features/suppliers/data/suppliers_service.dart';
+import 'features/purchasing/data/purchasing_service.dart';
+import 'features/sales/data/sales_service.dart';
+import 'features/customers/data/customers_service.dart';
+import 'features/expenses/data/expenses_service.dart';
+import 'features/stocktakes/data/stocktakes_service.dart';
+import 'features/stock_transfers/data/stock_transfers_service.dart';
+import 'features/reports/data/reports_service.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -30,6 +38,14 @@ class RahisiCoreApp extends StatelessWidget {
     final productsService = ProductsService(apiClient);
     final inventoryService = InventoryService(apiClient);
     final adminService = AdminService(apiClient);
+    final suppliersService = SuppliersService(apiClient);
+    final purchasingService = PurchasingService(apiClient);
+    final salesService = SalesService(apiClient);
+    final customersService = CustomersService(apiClient);
+    final expensesService = ExpensesService(apiClient);
+    final stocktakesService = StocktakesService(apiClient);
+    final stockTransfersService = StockTransfersService(apiClient);
+    final reportsService = ReportsService(apiClient);
 
     return MaterialApp(
       title: 'RahisiCore',
@@ -41,6 +57,14 @@ class RahisiCoreApp extends StatelessWidget {
         productsService: productsService,
         inventoryService: inventoryService,
         adminService: adminService,
+        suppliersService: suppliersService,
+        purchasingService: purchasingService,
+        salesService: salesService,
+        customersService: customersService,
+        expensesService: expensesService,
+        stocktakesService: stocktakesService,
+        stockTransfersService: stockTransfersService,
+        reportsService: reportsService,
       ),
     );
   }
@@ -52,6 +76,14 @@ class AppStartup extends StatefulWidget {
   final ProductsService productsService;
   final InventoryService inventoryService;
   final AdminService adminService;
+  final SuppliersService suppliersService;
+  final PurchasingService purchasingService;
+  final SalesService salesService;
+  final CustomersService customersService;
+  final ExpensesService expensesService;
+  final StocktakesService stocktakesService;
+  final StockTransfersService stockTransfersService;
+  final ReportsService reportsService;
 
   const AppStartup({
     super.key,
@@ -60,6 +92,14 @@ class AppStartup extends StatefulWidget {
     required this.productsService,
     required this.inventoryService,
     required this.adminService,
+    required this.suppliersService,
+    required this.purchasingService,
+    required this.salesService,
+    required this.customersService,
+    required this.expensesService,
+    required this.stocktakesService,
+    required this.stockTransfersService,
+    required this.reportsService,
   });
 
   @override
@@ -96,6 +136,13 @@ class _AppStartupState extends State<AppStartup> {
         _isLoading = false;
       });
     }
+  }
+
+  void _switchBusiness() {
+    setState(() {
+      _business = null;
+      _branch = null;
+    });
   }
 
   Future<void> _logout() async {
@@ -154,6 +201,17 @@ class _AppStartupState extends State<AppStartup> {
       branch: _branch!,
       productsService: widget.productsService,
       inventoryService: widget.inventoryService,
+      suppliersService: widget.suppliersService,
+      purchasingService: widget.purchasingService,
+      salesService: widget.salesService,
+      customersService: widget.customersService,
+      expensesService: widget.expensesService,
+      stocktakesService: widget.stocktakesService,
+      stockTransfersService: widget.stockTransfersService,
+      businessesService: widget.businessesService,
+      reportsService: widget.reportsService,
+      onLogout: _logout,
+      onSwitchBusiness: _switchBusiness,
     );
   }
 }

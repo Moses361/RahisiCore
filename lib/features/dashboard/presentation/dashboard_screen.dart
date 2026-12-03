@@ -4,12 +4,40 @@ import '../../products/data/products_service.dart';
 import '../../products/presentation/products_screen.dart';
 import '../../inventory/data/inventory_service.dart';
 import '../../inventory/presentation/inventory_screen.dart';
+import '../../suppliers/data/suppliers_service.dart';
+import '../../suppliers/presentation/suppliers_screen.dart';
+import '../../purchasing/data/purchasing_service.dart';
+import '../../purchasing/presentation/purchasing_screen.dart';
+import '../../sales/data/sales_service.dart';
+import '../../sales/presentation/sales_screen.dart';
+import '../../customers/data/customers_service.dart';
+import '../../customers/presentation/customers_screen.dart';
+import '../../expenses/data/expenses_service.dart';
+import '../../expenses/presentation/expenses_screen.dart';
+import '../../stocktakes/data/stocktakes_service.dart';
+import '../../stocktakes/presentation/stocktakes_screen.dart';
+import '../../stock_transfers/data/stock_transfers_service.dart';
+import '../../stock_transfers/presentation/stock_transfers_screen.dart';
+import '../../businesses/data/businesses_service.dart';
+import '../../reports/data/reports_service.dart';
+import '../../reports/presentation/reports_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   final Map<String, dynamic> business;
   final Map<String, dynamic> branch;
   final ProductsService productsService;
   final InventoryService inventoryService;
+  final SuppliersService suppliersService;
+  final PurchasingService purchasingService;
+  final SalesService salesService;
+  final CustomersService customersService;
+  final ExpensesService expensesService;
+  final StocktakesService stocktakesService;
+  final StockTransfersService stockTransfersService;
+  final BusinessesService businessesService;
+  final ReportsService reportsService;
+  final Future<void> Function() onLogout;
+  final VoidCallback onSwitchBusiness;
 
   const DashboardScreen({
     super.key,
@@ -17,6 +45,17 @@ class DashboardScreen extends StatefulWidget {
     required this.branch,
     required this.productsService,
     required this.inventoryService,
+    required this.suppliersService,
+    required this.purchasingService,
+    required this.salesService,
+    required this.customersService,
+    required this.expensesService,
+    required this.stocktakesService,
+    required this.stockTransfersService,
+    required this.businessesService,
+    required this.reportsService,
+    required this.onLogout,
+    required this.onSwitchBusiness,
   });
 
   @override
@@ -47,19 +86,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
       selectedIcon: Icon(Icons.point_of_sale),
       label: 'Sales',
     ),
-    NavigationDestination(
-      icon: Icon(Icons.bar_chart_outlined),
-      selectedIcon: Icon(Icons.bar_chart),
-      label: 'Reports',
-    ),
   ];
 
-  static const pageTitles = ['RahisiCore', 'Products', 'Inventory', 'Sales', 'Reports'];
+  static const pageTitles = [
+    'RahisiCore',
+    'Products',
+    'Inventory',
+    'Sales',
+    'Purchasing',
+    'Suppliers',
+    'Customers',
+    'Expenses',
+    'Stocktakes',
+    'Stock Transfers',
+    'Reports',
+  ];
 
   @override
   Widget build(BuildContext context) {
     final pages = [
-      DashboardHome(business: widget.business, branch: widget.branch),
+      DashboardHome(
+        business: widget.business,
+        branch: widget.branch,
+        onAddPurchase: () {
+          setState(() => selectedIndex = 4);
+        },
+        onAddStocktake: () {
+          setState(() => selectedIndex = 8);
+        },
+      ),
       ProductsScreen(
         productsService: widget.productsService,
         businessId: widget.business['id'].toString(),
@@ -70,20 +125,134 @@ class _DashboardScreenState extends State<DashboardScreen> {
         businessId: widget.business['id'].toString(),
         branchId: widget.branch['id'].toString(),
       ),
-      const ModulePlaceholder(
-        title: 'Sales and POS',
-        description: 'Record sales, manage transactions and generate receipts.',
-        icon: Icons.point_of_sale_outlined,
+      SalesScreen(
+        salesService: widget.salesService,
+        productsService: widget.productsService,
+        businessId: widget.business['id'].toString(),
+        branchId: widget.branch['id'].toString(),
+        isActive: selectedIndex == 3,
       ),
-      const ModulePlaceholder(
-        title: 'Business reports',
-        description:
-            'Monitor sales, inventory, expenses and business performance.',
-        icon: Icons.bar_chart_outlined,
+      PurchasingScreen(
+        purchasingService: widget.purchasingService,
+        productsService: widget.productsService,
+        suppliersService: widget.suppliersService,
+        businessId: widget.business['id'].toString(),
+        branchId: widget.branch['id'].toString(),
+      ),
+      SuppliersScreen(
+        service: widget.suppliersService,
+        businessId: widget.business['id'].toString(),
+      ),
+      CustomersScreen(
+        service: widget.customersService,
+        businessId: widget.business['id'].toString(),
+      ),
+      ExpensesScreen(
+        service: widget.expensesService,
+        businessId: widget.business['id'].toString(),
+        branchId: widget.branch['id'].toString(),
+      ),
+      StocktakesScreen(
+        service: widget.stocktakesService,
+        businessId: widget.business['id'].toString(),
+        branchId: widget.branch['id'].toString(),
+      ),
+      StockTransfersScreen(
+        service: widget.stockTransfersService,
+        businessesService: widget.businessesService,
+        productsService: widget.productsService,
+        businessId: widget.business['id'].toString(),
+        currentBranchId: widget.branch['id'].toString(),
+      ),
+      ReportsScreen(
+        service: widget.reportsService,
+        businessesService: widget.businessesService,
+        businessId: widget.business['id'].toString(),
+        currentBranchId: widget.branch['id'].toString(),
       ),
     ];
 
     return Scaffold(
+      drawer: Drawer(
+        child: SafeArea(
+          child: Column(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.storefront, color: Color(0xFF087F75)),
+                title: Text(
+                  widget.business['name']?.toString() ?? 'Your business',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                subtitle: Text(
+                  widget.branch['name']?.toString() ?? 'Current branch',
+                ),
+              ),
+              const Divider(),
+              Expanded(
+                child: ListView(
+                  padding: EdgeInsets.zero,
+                  children: [
+                    _drawerItem(
+                      context,
+                      4,
+                      Icons.shopping_cart_outlined,
+                      'Purchasing',
+                    ),
+                    _drawerItem(
+                      context,
+                      5,
+                      Icons.local_shipping_outlined,
+                      'Suppliers',
+                    ),
+                    _drawerItem(context, 6, Icons.people_outline, 'Customers'),
+                    _drawerItem(
+                      context,
+                      7,
+                      Icons.receipt_long_outlined,
+                      'Expenses',
+                    ),
+                    _drawerItem(
+                      context,
+                      8,
+                      Icons.fact_check_outlined,
+                      'Stocktakes',
+                    ),
+                    _drawerItem(
+                      context,
+                      9,
+                      Icons.swap_horiz_outlined,
+                      'Stock Transfers',
+                    ),
+                    _drawerItem(
+                      context,
+                      10,
+                      Icons.bar_chart_outlined,
+                      'Reports',
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(),
+              ListTile(
+                leading: const Icon(Icons.swap_horiz),
+                title: const Text('Switch business'),
+                onTap: () {
+                  Navigator.pop(context);
+                  widget.onSwitchBusiness();
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.logout),
+                title: const Text('Sign out'),
+                onTap: () {
+                  Navigator.pop(context);
+                  widget.onLogout();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
       appBar: AppBar(
         title: Row(
           children: [
@@ -107,23 +276,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ],
         ),
         actions: [
-          IconButton(
-            onPressed: () {},
-            tooltip: 'Notifications',
-            icon: const Icon(Icons.notifications_none),
-          ),
-          const Padding(
-            padding: EdgeInsets.only(right: 16),
-            child: CircleAvatar(
-              backgroundColor: Color(0xFFE0F2EF),
-              child: Icon(Icons.person, color: Color(0xFF087F75)),
+          Builder(
+            builder: (context) => IconButton(
+              tooltip: 'Open navigation menu',
+              icon: const Icon(Icons.menu),
+              onPressed: () => Scaffold.of(context).openDrawer(),
             ),
           ),
         ],
       ),
       body: IndexedStack(index: selectedIndex, children: pages),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: selectedIndex,
+        selectedIndex: selectedIndex < destinations.length ? selectedIndex : 0,
         destinations: destinations,
         onDestinationSelected: (index) {
           setState(() => selectedIndex = index);
@@ -131,16 +295,37 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
     );
   }
+
+  Widget _drawerItem(
+    BuildContext context,
+    int index,
+    IconData icon,
+    String label,
+  ) {
+    return ListTile(
+      leading: Icon(icon),
+      title: Text(label),
+      selected: selectedIndex == index,
+      onTap: () {
+        Navigator.pop(context);
+        setState(() => selectedIndex = index);
+      },
+    );
+  }
 }
 
 class DashboardHome extends StatelessWidget {
   final Map<String, dynamic> business;
   final Map<String, dynamic> branch;
+  final VoidCallback onAddPurchase;
+  final VoidCallback onAddStocktake;
 
   const DashboardHome({
     super.key,
     required this.business,
     required this.branch,
+    required this.onAddPurchase,
+    required this.onAddStocktake,
   });
 
   @override
@@ -289,12 +474,12 @@ class DashboardHome extends StatelessWidget {
                   QuickAction(
                     label: 'Add purchase',
                     icon: Icons.shopping_cart_outlined,
-                    onTap: () => _showComingSoon(context, 'Purchases'),
+                    onTap: onAddPurchase,
                   ),
                   QuickAction(
                     label: 'Stock taking',
                     icon: Icons.fact_check_outlined,
-                    onTap: () => _showComingSoon(context, 'Stock taking'),
+                    onTap: onAddStocktake,
                   ),
                 ],
               ),

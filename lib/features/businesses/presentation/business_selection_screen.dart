@@ -29,7 +29,18 @@ class _BusinessSelectionScreenState
 
   bool _loading = true;
   bool _loadingBranches = false;
+  bool _creating = false;
   String? _error;
+
+  static const industries = {
+    'GENERAL': 'General Business',
+    'RETAIL': 'Retail',
+    'AGROVET': 'Agrovet',
+    'PHARMACY': 'Pharmacy',
+    'HARDWARE': 'Hardware',
+    'MOTORCYCLE_SPARES': 'Motorcycle Spares',
+    'PROPERTY_RENTALS': 'Property Rentals',
+  };
 
   @override
   void initState() {
@@ -45,14 +56,13 @@ class _BusinessSelectionScreenState
 
     try {
       final businesses = await widget.businessesService.getBusinesses();
-
       if (!mounted) return;
 
       setState(() {
         _businesses = businesses;
         _loading = false;
       });
-    } catch (error) {
+    } catch (_) {
       if (!mounted) return;
 
       setState(() {
@@ -62,35 +72,236 @@ class _BusinessSelectionScreenState
     }
   }
 
-  Future<void> _selectBusiness(
-    Map<String, dynamic> business,
-  ) async {
+  Future<void> _selectBusiness(Map<String, dynamic> business) async {
+  setState(() {
+    _selectedBusiness = business;
+    _branches = [];
+    _loadingBranches = true;
+  });
+
+  try {
+    final branches = await widget.businessesService.getBranches(
+      business['id'].toString(),
+    );
+
+    if (!mounted) return;
+
     setState(() {
-      _selectedBusiness = business;
-      _branches = [];
-      _loadingBranches = true;
+      _branches = branches;
+      _loadingBranches = false;
     });
 
+    // A single branch can be selected automatically.
+    if (branches.length == 1) {
+      _selectBranch(branches.first);
+    }
+  } catch (_) {
+    if (!mounted) return;
+
+    setState(() {
+      _loadingBranches = false;
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Could not load branches.')),
+    );
+  }
+}
+
+  Future<void> _createBusiness() async {
+    final nameController = TextEditingController();
+    String industry = 'RETAIL';
+
+    final details = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Create your business'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameController,
+                  autofocus: true,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                    labelText: 'Business name',
+                    hintText: 'e.g. RahisiCore Demo Store',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  initialValue: industry,
+                  decoration: const InputDecoration(
+                    labelText: 'Industry',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: industries.entries.map((entry) {
+                    return DropdownMenuItem(
+                      value: entry.key,
+                      child: Text(entry.value),
+                    );
+                  }).toList(),
+                  onChanged: (value) {
+                    if (value != null) {
+                      setDialogState(() => industry = value);
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final name = nameController.text.trim();
+                if (name.length < 2) return;
+
+                Navigator.pop(dialogContext, {
+                  'name': name,
+                  'industry': industry,
+                });
+              },
+              child: const Text('Create business'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    nameController.dispose();
+
+    if (details == null || !mounted) return;
+
+    setState(() => _creating = true);
+
     try {
-      final branches = await widget.businessesService.getBranches(
-        business['id'].toString(),
+      final business = await widget.businessesService.createBusiness(
+        name: details['name']!,
+        industry: details['industry']!,
       );
 
       if (!mounted) return;
 
       setState(() {
-        _branches = branches;
-        _loadingBranches = false;
+        _creating = false;
+        _businesses = [business, ..._businesses];
       });
+
+      await _selectBusiness(business);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Business created successfully!'),
+        ),
+      );
     } catch (_) {
       if (!mounted) return;
 
-      setState(() {
-        _loadingBranches = false;
-      });
+      setState(() => _creating = false);
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not load branches.')),
+        const SnackBar(
+          content: Text('Could not create business. Please try again.'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _createBranch() async {
+    final nameController = TextEditingController();
+    final codeController = TextEditingController(text: 'MAIN');
+
+    final details = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Create your first branch'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameController,
+              autofocus: true,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(
+                labelText: 'Branch name',
+                hintText: 'e.g. Main Branch',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: codeController,
+              textCapitalization: TextCapitalization.characters,
+              decoration: const InputDecoration(
+                labelText: 'Branch code',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final name = nameController.text.trim();
+              final code = codeController.text.trim();
+
+              if (name.length < 2 || code.length < 2) return;
+
+              Navigator.pop(dialogContext, {
+                'name': name,
+                'code': code,
+              });
+            },
+            child: const Text('Create branch'),
+          ),
+        ],
+      ),
+    );
+
+    nameController.dispose();
+    codeController.dispose();
+
+    if (details == null || !mounted || _selectedBusiness == null) return;
+
+    setState(() => _creating = true);
+
+    try {
+      final branch = await widget.businessesService.createBranch(
+        businessId: _selectedBusiness!['id'].toString(),
+        name: details['name']!,
+        code: details['code']!,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _creating = false;
+        _branches = [branch, ..._branches];
+      });
+
+      _selectBranch(branch);
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() => _creating = false);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not create branch. Check the details and retry.'),
+        ),
       );
     }
   }
@@ -122,19 +333,23 @@ class _BusinessSelectionScreenState
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? _errorView()
-              : choosingBranch
-                  ? _branchView()
-                  : _businessView(),
+          : _creating
+              ? const Center(child: CircularProgressIndicator())
+              : _error != null
+                  ? _errorView()
+                  : choosingBranch
+                      ? _branchView()
+                      : _businessView(),
     );
   }
 
   Widget _businessView() {
     if (_businesses.isEmpty) {
       return _emptyView(
-        'No businesses found',
-        'Your account does not have a business yet.',
+        'Welcome to RahisiCore',
+        'Create your business to get started with products, inventory, sales and more.',
+        'Create your business',
+        _createBusiness,
       );
     }
 
@@ -165,6 +380,12 @@ class _BusinessSelectionScreenState
             ),
           );
         }),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: _createBusiness,
+          icon: const Icon(Icons.add_business),
+          label: const Text('Add another business'),
+        ),
       ],
     );
   }
@@ -176,8 +397,10 @@ class _BusinessSelectionScreenState
 
     if (_branches.isEmpty) {
       return _emptyView(
-        'No branches found',
-        'This business does not have any branches available yet.',
+        'No branches yet',
+        'Create your first branch to start managing this business.',
+        'Create first branch',
+        _createBranch,
       );
     }
 
@@ -210,6 +433,12 @@ class _BusinessSelectionScreenState
             ),
           );
         }),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: _createBranch,
+          icon: const Icon(Icons.add_location_alt_outlined),
+          label: const Text('Add another branch'),
+        ),
       ],
     );
   }
@@ -233,7 +462,12 @@ class _BusinessSelectionScreenState
     );
   }
 
-  Widget _emptyView(String title, String message) {
+  Widget _emptyView(
+    String title,
+    String message,
+    String actionLabel,
+    VoidCallback onAction,
+  ) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -244,6 +478,7 @@ class _BusinessSelectionScreenState
             const SizedBox(height: 16),
             Text(
               title,
+              textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.bold,
@@ -251,8 +486,14 @@ class _BusinessSelectionScreenState
             ),
             const SizedBox(height: 8),
             Text(message, textAlign: TextAlign.center),
-            const SizedBox(height: 16),
-            OutlinedButton(
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: onAction,
+              icon: const Icon(Icons.add),
+              label: Text(actionLabel),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
               onPressed: _loadBusinesses,
               child: const Text('Refresh'),
             ),

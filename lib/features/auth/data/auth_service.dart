@@ -18,7 +18,28 @@ class AuthService {
       data: {'email': email.trim(), 'password': password},
     );
 
-    final data = Map<String, dynamic>.from(response.data as Map);
+    return _saveSession(response.data);
+  }
+
+  Future<Map<String, dynamic>> register({
+    required String fullName,
+    required String email,
+    required String password,
+  }) async {
+    final response = await apiClient.dio.post(
+      '/auth/register',
+      data: {
+        'fullName': fullName.trim(),
+        'email': email.trim(),
+        'password': password,
+      },
+    );
+
+    return _saveSession(response.data);
+  }
+
+  Future<Map<String, dynamic>> _saveSession(dynamic responseData) async {
+    final data = Map<String, dynamic>.from(responseData as Map);
 
     await tokenStorage.saveTokens(
       accessToken: data['accessToken'] as String,

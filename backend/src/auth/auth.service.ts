@@ -45,6 +45,7 @@ export class AuthService {
         fullName: true,
         email: true,
         createdAt: true,
+        platformRole: true,
       },
     });
 

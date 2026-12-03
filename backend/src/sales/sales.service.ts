@@ -213,7 +213,7 @@ export class SalesService {
                 cashier: {
                   select: {
                     id: true,
-                    name: true,
+                    fullName: true,
                     email: true,
                   },
                 },
@@ -271,7 +271,7 @@ export class SalesService {
         cashier: {
           select: {
             id: true,
-            name: true,
+            fullName: true,
             email: true,
           },
         },
@@ -300,7 +300,7 @@ export class SalesService {
         cashier: {
           select: {
             id: true,
-            name: true,
+            fullName: true,
             email: true,
           },
         },

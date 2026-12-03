@@ -42,6 +42,14 @@ export class BusinessesService {
           },
         });
 
+        await tx.branch.create({
+          data: {
+            businessId: business.id,
+            name: 'Main Branch',
+            code: 'MAIN',
+          },
+        });
+
         return business;
       });
     } catch (error) {

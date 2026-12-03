@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
 import '../data/auth_service.dart';
@@ -18,42 +19,63 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _confirmController = TextEditingController();
 
+  bool _isRegistering = false;
   bool _isLoading = false;
   bool _obscurePassword = true;
 
   @override
   void dispose() {
+    _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
+    _confirmController.dispose();
     super.dispose();
   }
 
-  Future<void> _login() async {
+  String _errorMessage(Object error) {
+    if (error is DioException) {
+      final data = error.response?.data;
+      if (data is Map && data['message'] != null) {
+        final message = data['message'];
+        return message is List ? message.join('\n') : message.toString();
+      }
+      if (error.response?.statusCode == 401) {
+        return 'Incorrect email or password.';
+      }
+    }
+    return 'Unable to complete your request. Check your connection and try again.';
+  }
+
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
 
     try {
-      final user = await widget.authService.login(
-        email: _emailController.text,
-        password: _passwordController.text,
-      );
+      final user = _isRegistering
+          ? await widget.authService.register(
+              fullName: _nameController.text,
+              email: _emailController.text,
+              password: _passwordController.text,
+            )
+          : await widget.authService.login(
+              email: _emailController.text,
+              password: _passwordController.text,
+            );
 
       if (!mounted) return;
       widget.onLoginSuccess(user);
     } catch (error) {
       if (!mounted) return;
 
-      final message = error.toString().contains('401')
-          ? 'Incorrect email or password.'
-          : 'Unable to connect. Check your connection and try again.';
-
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(message),
+          content: Text(_errorMessage(error)),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -82,16 +104,40 @@ class _LoginScreenState extends State<LoginScreen> {
                       color: Color(0xFF176B5B),
                     ),
                     const SizedBox(height: 24),
-                    const Text(
-                      'Welcome back',
-                      style: TextStyle(
+                    Text(
+                      _isRegistering ? 'Create your account' : 'Welcome back',
+                      style: const TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const Text('Sign in to continue to your business.'),
+                    Text(
+                      _isRegistering
+                          ? 'Join RahisiCore and manage your business.'
+                          : 'Sign in to continue to your business.',
+                    ),
                     const SizedBox(height: 30),
+
+                    if (_isRegistering) ...[
+                      TextFormField(
+                        controller: _nameController,
+                        textCapitalization: TextCapitalization.words,
+                        decoration: const InputDecoration(
+                          labelText: 'Full name',
+                          prefixIcon: Icon(Icons.person_outline),
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (value) {
+                          if (value == null || value.trim().length < 2) {
+                            return 'Enter your full name.';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 18),
+                    ],
+
                     TextFormField(
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
@@ -111,10 +157,16 @@ class _LoginScreenState extends State<LoginScreen> {
                       },
                     ),
                     const SizedBox(height: 18),
+
                     TextFormField(
                       controller: _passwordController,
                       obscureText: _obscurePassword,
-                      onFieldSubmitted: (_) => _login(),
+                      textInputAction: _isRegistering
+                          ? TextInputAction.next
+                          : TextInputAction.done,
+                      onFieldSubmitted: (_) {
+                        if (!_isRegistering) _submit();
+                      },
                       decoration: InputDecoration(
                         labelText: 'Password',
                         prefixIcon: const Icon(Icons.lock_outline),
@@ -136,14 +188,37 @@ class _LoginScreenState extends State<LoginScreen> {
                         if (value == null || value.isEmpty) {
                           return 'Enter your password.';
                         }
+                        if (_isRegistering && value.length < 12) {
+                          return 'Use at least 12 characters.';
+                        }
                         return null;
                       },
                     ),
+
+                    if (_isRegistering) ...[
+                      const SizedBox(height: 18),
+                      TextFormField(
+                        controller: _confirmController,
+                        obscureText: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Confirm password',
+                          prefixIcon: Icon(Icons.lock_outline),
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (value) {
+                          if (value != _passwordController.text) {
+                            return 'Passwords do not match.';
+                          }
+                          return null;
+                        },
+                      ),
+                    ],
+
                     const SizedBox(height: 26),
                     SizedBox(
                       height: 52,
                       child: FilledButton(
-                        onPressed: _isLoading ? null : _login,
+                        onPressed: _isLoading ? null : _submit,
                         child: _isLoading
                             ? const SizedBox(
                                 height: 22,
@@ -153,7 +228,25 @@ class _LoginScreenState extends State<LoginScreen> {
                                   color: Colors.white,
                                 ),
                               )
-                            : const Text('Sign in'),
+                            : Text(
+                                _isRegistering ? 'Create account' : 'Sign in',
+                              ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextButton(
+                      onPressed: _isLoading
+                          ? null
+                          : () {
+                              setState(() {
+                                _isRegistering = !_isRegistering;
+                                _formKey.currentState?.reset();
+                              });
+                            },
+                      child: Text(
+                        _isRegistering
+                            ? 'Already have an account? Sign in'
+                            : 'New to RahisiCore? Create an account',
                       ),
                     ),
                     const SizedBox(height: 24),
